@@ -3,11 +3,11 @@ import random
 
 # --- 초기 설정 ---
 pygame.init()
-GRID_WIDTH, HEIGHT = 300, 600   # 실제 게임이 진행되는 공간
-WINDOW_WIDTH = 450              # 미리보기를 포함한 전체 창 너비 (150px 늘림)
+GRID_WIDTH, HEIGHT = 300, 600   # 실제 게임 공간
+WINDOW_WIDTH = 450              # UI 포함 전체 창 너비
 BLOCK_SIZE = 30
 screen = pygame.display.set_mode((WINDOW_WIDTH, HEIGHT))
-pygame.display.set_caption("SKALA Tetris - Preview Feature")
+pygame.display.set_caption("SKALA Tetris - Score Feature")
 clock = pygame.time.Clock()
 font = pygame.font.Font(None, 36) # 텍스트용 폰트
 
@@ -26,18 +26,16 @@ SHAPES = [
 # --- 게임 상태 변수 ---
 grid = [[0 for _ in range(GRID_WIDTH // BLOCK_SIZE)] for _ in range(HEIGHT // BLOCK_SIZE)]
 current_piece = None
-next_piece = None  # 다음 블록을 저장할 변수 추가!
+next_piece = None
 piece_x, piece_y = 0, 0
+score = 0  # ⭐️ 점수를 저장할 변수 추가!
 
 def new_piece():
     global current_piece, next_piece, piece_x, piece_y
-    
-    # 처음 시작할 때 다음 블록이 비어있다면 하나 만들어줍니다.
     if next_piece is None:
         shape_idx = random.randint(1, 7)
         next_piece = [[shape_idx if cell else 0 for cell in row] for row in SHAPES[shape_idx - 1]]
         
-    # 다음 블록을 현재 움직일 블록으로 가져오고, 새로운 다음 블록을 랜덤으로 뽑아 저장합니다.
     current_piece = next_piece
     shape_idx = random.randint(1, 7)
     next_piece = [[shape_idx if cell else 0 for cell in row] for row in SHAPES[shape_idx - 1]]
@@ -57,7 +55,7 @@ def check_collision(dx, dy, shape):
     return False
 
 def lock_piece():
-    global grid
+    global grid, score  # ⭐️ score 전역 변수 선언 추가
     for y, row in enumerate(current_piece):
         for x, cell in enumerate(row):
             if cell:
@@ -67,6 +65,11 @@ def lock_piece():
     new_grid = [row for row in grid if any(cell == 0 for cell in row)]
     lines_cleared = (HEIGHT // BLOCK_SIZE) - len(new_grid)
     grid = [[0] * (GRID_WIDTH // BLOCK_SIZE) for _ in range(lines_cleared)] + new_grid
+    
+    # ⭐️ 줄을 지웠을 때 점수 올라가는 로직 (1줄당 100점)
+    if lines_cleared > 0:
+        score += lines_cleared * 100
+
     new_piece()
 
 def rotate_piece():
@@ -107,7 +110,7 @@ while running:
                 if not check_collision(0, 0, rotated):
                     current_piece = rotated
 
-    # 1. 그리드 그리기 (쌓인 블록)
+    # 1. 그리드 그리기
     for y, row in enumerate(grid):
         for x, cell in enumerate(row):
             if cell:
@@ -121,15 +124,13 @@ while running:
                 pygame.draw.rect(screen, COLORS[cell], ((piece_x + x) * BLOCK_SIZE, (piece_y + y) * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE))
                 pygame.draw.rect(screen, (50, 50, 50), ((piece_x + x) * BLOCK_SIZE, (piece_y + y) * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), 1)
 
-    # --- 3. UI 영역 그리기 (미리보기 화면) ---
-    # 게임 영역과 UI 영역을 나누는 하얀색 세로 선 그리기
+    # --- 3. UI 영역 그리기 (미리보기 & 점수) ---
     pygame.draw.line(screen, (255, 255, 255), (GRID_WIDTH, 0), (GRID_WIDTH, HEIGHT), 2)
     
-    # NEXT 글자 출력
-    text = font.render('NEXT', True, (255, 255, 255))
-    screen.blit(text, (GRID_WIDTH + 40, 30))
+    # NEXT 텍스트 및 미리보기 블록
+    text_next = font.render('NEXT', True, (255, 255, 255))
+    screen.blit(text_next, (GRID_WIDTH + 40, 30))
     
-    # 다음 떨어질 블록(next_piece)을 오른쪽 상단에 그리기
     for y, row in enumerate(next_piece):
         for x, cell in enumerate(row):
             if cell:
@@ -137,6 +138,13 @@ while running:
                 preview_y = 70 + y * BLOCK_SIZE
                 pygame.draw.rect(screen, COLORS[cell], (preview_x, preview_y, BLOCK_SIZE, BLOCK_SIZE))
                 pygame.draw.rect(screen, (50, 50, 50), (preview_x, preview_y, BLOCK_SIZE, BLOCK_SIZE), 1)
+
+    # ⭐️ SCORE 텍스트 및 점수 출력
+    text_score_title = font.render('SCORE', True, (255, 255, 255))
+    screen.blit(text_score_title, (GRID_WIDTH + 30, 250))
+    
+    text_score_value = font.render(str(score), True, (255, 255, 0)) # 점수는 노란색
+    screen.blit(text_score_value, (GRID_WIDTH + 60, 290))
 
     pygame.display.flip()
 
